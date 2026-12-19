@@ -48,7 +48,7 @@ const C=[
 {t:'Between the posts',h:'Thread the skittles; 200 closed',b:[],s:3,g:200,p:[250,300],pin:'w',x:[0]},
 {t:'The far five',h:'Only the far row is open',b:[['w',-.1,.12],['w',.1,.12]],s:3,g:60,p:[90,120],pin:'',x:[0,1,2,3]},
 {t:'Doubling up',h:'Red into a 50; 200 and 100 closed',b:[['r',0,.215]],s:3,g:100,p:[150,200],pin:'',x:[0,3]},
-{t:'Guard duty',h:'Never touch the skittles (2★ needs 0 fouls)',b:[],s:2,g:200,p:[300,400],pin:'bw',clean:1},
+{t:'Guard duty',h:'Never touch the skittles (2🍺 needs 0 fouls)',b:[],s:2,g:200,p:[300,400],pin:'bw',clean:1},
 {t:'Empty bed',h:'Re-spots when cleared; 200 closed',b:[],s:4,g:250,p:[300,400],pin:'b',x:[0],respot:1},
 {t:'Tight purse',h:'Take the 50s; 200 and 100 closed',b:[['r',0,.215]],s:4,g:100,p:[150,200],pin:'bw',x:[0,3]},
 {t:'The long game',h:'Cushion angles; 200 closed',b:[['w',-.1,.14],['w',.1,.14],['w',0,.17]],s:5,g:300,p:[400,500],pin:'bw',x:[0]}];
@@ -130,10 +130,10 @@ function settle(){if(mp){settle2();return}run=false;let pen=0,t=[],foul=false,re
  shots++;hud();if(msg)say(msg);
  if(shots>=c.s)finishAt=performance.now()+700;else takeStrike()}
 function stars(){let n=score>=c.g?1:0;if(n&&score>=c.p[0])n=2;if(n==2&&score>=c.p[1])n=3;if(c.clean&&fouls)n=Math.min(n,1);return n}
-const st=n=>'★'.repeat(n)+'☆'.repeat(3-n);
+const st=n=>'🍺'.repeat(n)+'⬜'.repeat(3-n);
 function finish(){finishAt=0;const n=stars(),o=save[ci]||{best:-1e9,stars:0};
  save[ci]={best:Math.max(o.best,score),stars:Math.max(o.stars,n)};persist();
- card('<h2>'+(n?'Challenge complete':'Not quite')+'</h2><div style="font-size:28px">'+st(n)+'</div><p>Score <b>'+score+'</b> · target '+c.g+(fouls?' · fouls '+fouls:'')+'</p><p style="opacity:.7;font-size:13px">★★ '+c.p[0]+' · ★★★ '+c.p[1]+'</p>'+(c.clean&&fouls&&score>=c.p[0]?'<p style="font-size:13px">Capped at ★ because of fouls: this challenge needs a clean run for more.</p>':'')+
+ card('<h2>'+(n?'Challenge complete':'Not quite')+'</h2><div style="font-size:28px">'+st(n)+'</div><p>Score <b>'+score+'</b> · target '+c.g+(fouls?' · fouls '+fouls:'')+'</p><p style="opacity:.7;font-size:13px">🍺🍺 '+c.p[0]+' · 🍺🍺🍺 '+c.p[1]+'</p>'+(c.clean&&fouls&&score>=c.p[0]?'<p style="font-size:13px">Capped at 🍺 because of fouls: this challenge needs a clean run for more.</p>':'')+
  (n&&ci<9?'<button class="big" data-a="next">Next challenge</button>':'')+'<button class="big" data-a="redo">Retry</button><button class="big" data-a="menu">All challenges</button>')}
 const mpName=p=>'Player '+(p+1);
 function inPlay(){return balls.length+trough.w+trough.r+(next?1:0)+transit.w+transit.r}
@@ -173,18 +173,18 @@ function genFinish(){finishAt=0;const n=stars();
  card('<h2>'+(n?'Challenge complete':'Not quite')+'</h2><div style="font-size:28px">'+st(n)+'</div><p>Score <b>'+score+'</b> · '+shots+' shots</p><button class="big" data-a="share">Copy result</button>'+(dailyMode?'':'<button class="big" data-a="genagain">New setup</button>')+'<button class="big" data-a="menu">Menu</button>')}
 const HE={'#8a5cd0':'🟣','#f2b134':'🟡','#ee7b30':'🟠','#3b82d9':'🔵','#3fae6a':'🟢','#9aa5b1':'⚪'};
 function shareText(){const n=stars(),row=HOLES.map((h,i)=>(c.x||[]).includes(i)?'⬛':(HE[HC[i]]||'⚪')).join('');
- return'🎱 Bar Billiards '+(dailyMode?'Daily #'+dayNum:'Random')+'\n'+todayKey+' · '+'⭐'.repeat(n)+'⬜'.repeat(3-n)+' '+score+' pts · '+shots+'/'+c.s+' shots\n'+row}
+ return'🎱 Bar Billiards '+(dailyMode?'Daily #'+dayNum:'Random')+'\n'+todayKey+' · '+'🍺'.repeat(n)+'⬜'.repeat(3-n)+' '+score+' pts · '+shots+'/'+c.s+' shots\n'+row}
 function shareCard(t){card('<h2>Share result</h2><pre style="text-align:left;white-space:pre-wrap;font-size:15px">'+t+'</pre><button class="big" data-a="menu">Menu</button>')}
 function shareResult(){const t=shareText();
  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(()=>say('Result copied!'),()=>shareCard(t))}else shareCard(t)}
 function dailyMenu(){card('<h2>Daily & Random</h2><div style="opacity:.7;font-size:13px">A fresh seeded challenge every day, or endless random setups</div><button class="big" data-a="daily">Today\'s challenge</button><button class="big" data-a="random">Random setup</button><button class="big" data-a="menu">Menu</button>')}
 function card(h){$('card').innerHTML=h;$('ov').style.display='flex';ov=true}
 function hide(){$('ov').style.display='none';ov=false}
-function menu(){finishAt=0;mp=false;gn=false;let h='<h2>Bar Billiards</h2><div style="opacity:.7;font-size:13px">Pull back below the table and release · tap ○/● to switch red/white</div><div style="opacity:.7;font-size:13px">★ '+totalStars()+' / 30</div><button class="big" data-a="2p">2 Player</button><button class="big" data-a="dailymenu">Daily & Random</button><div class="grid">';
+function menu(){finishAt=0;mp=false;gn=false;let h='<h2>Bar Billiards</h2><div style="opacity:.7;font-size:13px">Pull back below the table and release · tap ○/● to switch red/white</div><div style="opacity:.7;font-size:13px">🍺 '+totalStars()+' / 30</div><button class="big" data-a="2p">2 Player</button><button class="big" data-a="dailymenu">Daily & Random</button><div class="grid">';
  C.forEach((q,i)=>{const s=save[i],u=unlocked(i);h+='<button data-a="go" data-i="'+i+'"'+(u?'':' style="opacity:.45"')+'>'+(i+1)+'. '+q.t+'<small>'+(u?st(s?s.stars:0)+(s?' · '+s.best:''):'Locked')+'</small></button>'});
  card(h+'</div>')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
- if(a=='go'){const i=+b.dataset.i;if(unlocked(i))start(i);else say('Earn ★ on challenge '+i+' to unlock')}else if(a=='2p')mpSetup();else if(a=='dailymenu')dailyMenu();else if(a=='daily')dailyStart();else if(a=='random')randomStart();else if(a=='genagain')randomStart();else if(a=='share')shareResult();else if(a=='mpgo')start2(b.dataset.n?{type:'turns',n:+b.dataset.n}:{type:'time',ms:+b.dataset.t*60000});else if(a=='redo'){if(mp)start2(mlimit);else start(ci)}else if(a=='next')start(ci+1);else if(a=='menu')menu();else if(a=='theme')theme();else if(a=='snd'){snd=!snd;b.style.opacity=snd?1:.4}else if(a=='ball'){if(next&&next.from=='trough'&&trough.w>0&&trough.r>0){trough[next.t]++;next.t=next.t=='w'?'r':'w';trough[next.t]--;fly=null;hud()}}});
+ if(a=='go'){const i=+b.dataset.i;if(unlocked(i))start(i);else say('Earn 🍺 on challenge '+i+' to unlock')}else if(a=='2p')mpSetup();else if(a=='dailymenu')dailyMenu();else if(a=='daily')dailyStart();else if(a=='random')randomStart();else if(a=='genagain')randomStart();else if(a=='share')shareResult();else if(a=='mpgo')start2(b.dataset.n?{type:'turns',n:+b.dataset.n}:{type:'time',ms:+b.dataset.t*60000});else if(a=='redo'){if(mp)start2(mlimit);else start(ci)}else if(a=='next')start(ci+1);else if(a=='menu')menu();else if(a=='theme')theme();else if(a=='snd'){snd=!snd;b.style.opacity=snd?1:.4}else if(a=='ball'){if(next&&next.from=='trough'&&trough.w>0&&trough.r>0){trough[next.t]++;next.t=next.t=='w'?'r':'w';trough[next.t]--;fly=null;hud()}}});
 // layout and drawing
 let W,Hh,s,cx,by,dpr;
 function size(){dpr=devicePixelRatio||1;W=cv.clientWidth;Hh=cv.clientHeight;cv.width=W*dpr;cv.height=Hh*dpr;
