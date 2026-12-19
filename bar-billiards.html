@@ -25,6 +25,9 @@ button{font:inherit;color:inherit;background:var(--btn);border:0;border-radius:1
 .grid button{padding:10px 6px;text-align:left;font-size:13px}
 .grid small{display:block;opacity:.7}
 .big{margin-top:8px;width:100%;padding:11px}
+.barman{display:flex;gap:10px;align-items:flex-start;text-align:left}
+.barman canvas{width:64px;height:64px;image-rendering:pixelated;flex-shrink:0}
+.bubble{background:var(--btn);border-radius:10px;padding:8px;font-size:13px;line-height:1.45;opacity:.85}
 </style></head>
 <body>
 <canvas id="cv"></canvas>
@@ -158,7 +161,7 @@ function settle2(){run=false;let foul=false,reset=false,msg='';
  if(baffled&&inPlay()<=1)finishAt=performance.now()+700;else takeStrike()}
 function finish2(){finishAt=0;const w=ms[0]==ms[1]?-1:ms[0]>ms[1]?0:1;
  card('<h2>'+(w<0?'Draw':mpName(w)+' wins!')+'</h2><p>Player 1 <b>'+ms[0]+'</b> · Player 2 <b>'+ms[1]+'</b></p><p style="opacity:.7;font-size:13px">Game over – balls exhausted</p><button class="big" data-a="2p">Play again</button><button class="big" data-a="menu">Menu</button>')}
-function mpSetup(){let h='<h2>2 Player</h2><div style="opacity:.7;font-size:13px">Choose game length – the baffle drops when it ends</div><div class="grid">';
+function mpSetup(){let h='<h2>2 Player</h2><div class="barman"><canvas class="barman-cv" width="32" height="32"></canvas><div class="bubble"><b>2 Player</b><br>Pass the phone back and forth. A scoring shot keeps your turn; a blank or a foul ends it. When the baffle drops, potted balls stay out — most points wins.</div></div><div style="opacity:.7;font-size:13px">Choose game length – the baffle drops when it ends</div><div class="grid">';
  [2,3,4].forEach(n=>h+='<button data-a="mpgo" data-n="'+n+'">'+n+' turns each<small>baffle after '+n+' turns each</small></button>');
  [3,5].forEach(m=>h+='<button data-a="mpgo" data-t="'+m+'">'+m+' minutes<small>timed game</small></button>');
  card(h+'</div>')}
@@ -177,10 +180,45 @@ function shareText(){const n=stars(),row=HOLES.map((h,i)=>(c.x||[]).includes(i)?
 function shareCard(t){card('<h2>Share result</h2><pre style="text-align:left;white-space:pre-wrap;font-size:15px">'+t+'</pre><button class="big" data-a="menu">Menu</button>')}
 function shareResult(){const t=shareText();
  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(()=>say('Result copied!'),()=>shareCard(t))}else shareCard(t)}
-function dailyMenu(){card('<h2>Daily & Random</h2><div style="opacity:.7;font-size:13px">A fresh seeded challenge every day, or endless random setups</div><button class="big" data-a="daily">Today\'s challenge</button><button class="big" data-a="random">Random setup</button><button class="big" data-a="menu">Menu</button>')}
-function card(h){$('card').innerHTML=h;$('ov').style.display='flex';ov=true}
+function dailyMenu(){card('<h2>Daily & Random</h2><div class="barman"><canvas class="barman-cv" width="32" height="32"></canvas><div class="bubble"><b>Daily & Random</b><br>Today\'s challenge is seeded by the date — the same layout for everyone, one go a day. Random gives you a fresh table whenever you like.</div></div><button class="big" data-a="daily">Today\'s challenge</button><button class="big" data-a="random">Random setup</button><button class="big" data-a="menu">Menu</button>')}
+const BP={K:'#1a1a1a',C:'#6b4a2b',c:'#8a6540',d:'#4a3220',S:'#e0ac69',s:'#c68e4e',W:'#f5f5f0',w:'#d8d8d0',V:'#7a4a2b',G:'#d4af37',H:'#4a3220',B:'#e0a020',F:'#fff8e0',L:'#cfe8f0',T:'#5a3a22',t:'#7a5230',A:'#b0843c',a:'#d4af37',D:'#7a5a28',E:'#ffffff',M:'#965a46'};
+const BARMAN=[
+'................H...............',
+'.............cCcCcCc............',
+'...........CcCcHcCcCcC..........',
+'..........HcCcCcCcCcHcC.........',
+'..........cCcCcHcCcCcCc.........',
+'............HHHHHHHHHHHHH.......',
+'...........SSSSSSSSSSS..........',
+'..........HHSHHHSHHHHS..........',
+'..........HHSEESSEEESS..........',
+'..........HssEKSssKESS..........',
+'..........HssSSSssSSSS..........',
+'..........HssSSSssSSSS..........',
+'..........HHSSHHHHHHHS..........',
+'..........HHSSSHHHHHHS.....KKK..',
+'...........SSSSSSSSSSS.....aKa..',
+'...........SSSssssssSS.....KKD..',
+'..............ssss....SS..KKAD..',
+'..............ssss..VVSS.KKaAD..',
+'..........VVVVWWWWWWVVSSSK.aAD..',
+'..........VVVVWWWWWWVVVSS..aAD..',
+'..........VVVVWWWWWWVVV....aAD..',
+'..........VVVaWWWWWWaVV....aAD..',
+'..........VVVVWWWWWWVVV....aAD..',
+'..........VVVVWWWWWWVVV..DDaAD..',
+'..........VVVVWWWWWWVVV..DDaAD..',
+'..........VVVVWWWWWWVVV.LL.aAD..',
+'..........SSSVWWWWWWVVV.BB.aAD..',
+'..........SSSVWWWWWWVVV.BBKKKKK.',
+'tttttttttttttttttttttttttttttttt',
+'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT'];
+function drawBarman(cv){const g=cv.getContext('2d');for(let y=0;y<32;y++){const row=BARMAN[y];for(let x=0;x<32;x++){const c=BP[row[x]];if(c){g.fillStyle=c;g.fillRect(x,y,1,1)}}}}
+function card(h){$('card').innerHTML=h;$('ov').style.display='flex';ov=true;document.querySelectorAll('canvas.barman-cv').forEach(drawBarman)}
 function hide(){$('ov').style.display='none';ov=false}
-function menu(){finishAt=0;mp=false;gn=false;let h='<h2>Bar Billiards</h2><div style="opacity:.7;font-size:13px">Pull back below the table and release · tap ○/● to switch red/white</div><div style="opacity:.7;font-size:13px">🍺 '+totalStars()+' / 30</div><button class="big" data-a="2p">2 Player</button><button class="big" data-a="dailymenu">Daily & Random</button><div class="grid">';
+function menu(){finishAt=0;mp=false;gn=false;let h='<h2>Bar Billiards</h2><div class="barman"><canvas class="barman-cv" width="32" height="32"></canvas><div class="bubble"><b>How to play</b><br>Pull back below the table and release to shoot from the D — further for more power.<br>Pot balls into the holes for their points; the red ball scores double.<br>Avoid the skittles: white = foul (lose this turn\'s points), black = your whole score resets to zero.<br>Also a foul if you hit no other ball or a ball returns behind the dashed baulk line.<br>Potted balls roll back to the trough below for reuse.<br><b>Challenges:</b> score enough to earn pints 🍺 and unlock the next one.</div></div><div style="opacity:.7;font-size:13px">Earn pints 🍺 in Challenges to unlock more · tap ○/● to switch red/white</div><div style="opacity:.7;font-size:13px">🍺 '+totalStars()+' / 30</div><button class="big" data-a="2p">2 Player</button><button class="big" data-a="dailymenu">Daily & Random</button><div class="grid">';
  C.forEach((q,i)=>{const s=save[i],u=unlocked(i);h+='<button data-a="go" data-i="'+i+'"'+(u?'':' style="opacity:.45"')+'>'+(i+1)+'. '+q.t+'<small>'+(u?st(s?s.stars:0)+(s?' · '+s.best:''):'Locked')+'</small></button>'});
  card(h+'</div>')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
