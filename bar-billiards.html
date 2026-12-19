@@ -35,7 +35,7 @@ button{font:inherit;color:inherit;background:var(--btn);border:0;border-radius:1
 <div id="ov"><div class="card" id="card"></div></div>
 <script>
 const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d');
-const K={R:.02625,HR:.034,PR:.008,HW:.39,L:1.4,E:.72,EB:.95,A:.45,VMAX:3,GATE:1.0,TOP:.15,DT:1/240,BL:.12};
+const K={R:.02625,HR:.034,PR:.008,HW:.39,L:1.4,E:.72,EB:.95,A:.45,VMAX:3,GATE:1.0,TOP:.3,DT:1/240,BL:.12};
 const HOLES=[[0,.3,200],[-.2,.44,50],[.2,.44,50],[0,.58,100],[-.31,1.31,30],[-.155,1.31,20],[0,1.31,10],[.155,1.31,20],[.31,1.31,30]];
 const HC=['#8a5cd0','#f2b134','#f2b134','#ee7b30','#3b82d9','#3fae6a','#9aa5b1','#3fae6a','#3b82d9'],HT=['#fff','#1c1f24','#1c1f24','#1c1f24','#fff','#1c1f24','#1c1f24','#1c1f24','#fff'];
 let tex=null,texK='';function texture(){if(texK!==col.ink){const t=document.createElement('canvas');t.width=t.height=4;const q=t.getContext('2d');q.fillStyle=col.ink;q.globalAlpha=.1;q.fillRect(1,1,1,1);tex=g.createPattern(t,'repeat');texK=col.ink}return tex}
@@ -48,10 +48,24 @@ const C=[
 {t:'Between the posts',h:'Thread the skittles; 200 closed',b:[],s:3,g:200,p:[250,300],pin:'w',x:[0]},
 {t:'The far five',h:'Only the far row is open',b:[['w',-.1,.12],['w',.1,.12]],s:3,g:60,p:[90,120],pin:'',x:[0,1,2,3]},
 {t:'Doubling up',h:'Red into a 50; 200 and 100 closed',b:[['r',0,.215]],s:3,g:100,p:[150,200],pin:'',x:[0,3]},
-{t:'Guard duty',h:'Never touch the skittles (2★ needs 0 fouls)',b:[],s:2,g:200,p:[300,400],pin:'bw',clean:1},
+{t:'Guard duty',h:'Never touch the skittles (2🍺 needs 0 fouls)',b:[],s:2,g:200,p:[300,400],pin:'bw',clean:1},
 {t:'Empty bed',h:'Re-spots when cleared; 200 closed',b:[],s:4,g:250,p:[300,400],pin:'b',x:[0],respot:1},
 {t:'Tight purse',h:'Take the 50s; 200 and 100 closed',b:[['r',0,.215]],s:4,g:100,p:[150,200],pin:'bw',x:[0,3]},
 {t:'The long game',h:'Cushion angles; 200 closed',b:[['w',-.1,.14],['w',.1,.14],['w',0,.17]],s:5,g:300,p:[400,500],pin:'bw',x:[0]}];
+const todayKey=new Date().toISOString().slice(0,10),dayNum=Math.floor(Date.now()/86400000);
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function genChallenge(seed,label){const r=rng(seed),ri=n=>Math.floor(r()*n);
+ const spots=[[-.2,.12],[.2,.12],[0,.17],[-.1,.42],[.1,.42],[0,.75],[-.25,.9],[.25,.9],[0,1.05],[-.15,1.15],[.15,1.15]];
+ for(let i=spots.length-1;i>0;i--){const j=ri(i+1);[spots[i],spots[j]]=[spots[j],spots[i]]}
+ const nb=ri(4),b=[];
+ for(let i=0;i<nb;i++)b.push([r()<.25?'r':'w',spots[i][0],spots[i][1]]);
+ const pin=['','b','w','bw'][ri(4)],s=2+ri(4),nc=ri(5),idx=[0,1,2,3,4,5,6,7,8];
+ for(let i=idx.length-1;i>0;i--){const j=ri(i+1);[idx[i],idx[j]]=[idx[j],idx[i]]}
+ const x=idx.slice(0,nc);
+ const open=HOLES.reduce((a,h,i)=>a+(x.includes(i)?0:h[2]),0);
+ const g=Math.max(10,Math.round(open*.12/10)*10),p0=Math.max(g+10,Math.round(open*.25/10)*10),p1=Math.max(p0+10,Math.round(open*.4/10)*10);
+ return{t:label,h:'Seeded setup',b,s,g,p:[p0,p1],pin,x}}
 let save={},mode='auto',snd=true,col={},ac=null;
 try{save=JSON.parse(localStorage.getItem('bb')||'{}')}catch(e){}
 function persist(){try{localStorage.setItem('bb',JSON.stringify(save))}catch(e){}}
@@ -64,9 +78,10 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',colors);
 function tone(f,v,d){if(!snd||!ac)return;try{const o=ac.createOscillator(),a=ac.createGain();o.frequency.value=f;o.type='triangle';a.gain.value=Math.min(.25,.05+v*.08);a.gain.exponentialRampToValueAtTime(.001,ac.currentTime+(d||.07));o.connect(a);a.connect(ac.destination);o.start();o.stop(ac.currentTime+(d||.07))}catch(e){}}
 function buzz(n){try{snd&&navigator.vibrate&&navigator.vibrate(n)}catch(e){}}
 // state; trough holds the finite supply (7 white + 1 red); next is the prepared strike ball
-let ci=0,c,balls,pins,shots,score,fouls,run=false,ov=true,cue,contact,potted,toppled,drag=null,acc=0,last=0,msgT=0,trough={w:7,r:1},next=null,fly=null,finishAt=0,transit={w:0,r:0},rolls=[],potFx=[],mp=false,player=0,ms=[0,0],inning=0,mt=[0,0],baffled=false,mlimit={type:'turns',n:2},mstart=0;
+let ci=0,c,balls,pins,shots,score,fouls,run=false,ov=true,cue,contact,potted,toppled,drag=null,acc=0,last=0,msgT=0,trough={w:7,r:1},next=null,fly=null,finishAt=0,transit={w:0,r:0},rolls=[],potFx=[],mp=false,player=0,ms=[0,0],inning=0,mt=[0,0],baffled=false,mlimit={type:'turns',n:2},mstart=0,gn=false,dailyMode=false;
 const mk=(t,x,y)=>({t,x,y,vx:0,vy:0,crossed:false});
-function start(i){mp=false;ci=i;c=C[i];balls=c.b.map(a=>mk(...a));pins=[];
+function start(i){mp=false;gn=false;startC(C[i],i)}
+function startC(ch,idx){ci=idx;c=ch;balls=c.b.map(a=>mk(...a));pins=[];
  if(c.pin.includes('b'))pins.push({k:'b',x:0,y:.26,on:true});
  if(c.pin.includes('w'))pins.push({k:'w',x:-.178,y:.58,on:true},{k:'w',x:.178,y:.58,on:true});
  trough={w:7,r:1};balls.forEach(b=>trough[b.t]--);
@@ -115,14 +130,14 @@ function settle(){if(mp){settle2();return}run=false;let pen=0,t=[],foul=false,re
  shots++;hud();if(msg)say(msg);
  if(shots>=c.s)finishAt=performance.now()+700;else takeStrike()}
 function stars(){let n=score>=c.g?1:0;if(n&&score>=c.p[0])n=2;if(n==2&&score>=c.p[1])n=3;if(c.clean&&fouls)n=Math.min(n,1);return n}
-const st=n=>'★'.repeat(n)+'☆'.repeat(3-n);
+const st=n=>'🍺'.repeat(n)+'⬜'.repeat(3-n);
 function finish(){finishAt=0;const n=stars(),o=save[ci]||{best:-1e9,stars:0};
  save[ci]={best:Math.max(o.best,score),stars:Math.max(o.stars,n)};persist();
- card('<h2>'+(n?'Challenge complete':'Not quite')+'</h2><div style="font-size:28px">'+st(n)+'</div><p>Score <b>'+score+'</b> · target '+c.g+(fouls?' · fouls '+fouls:'')+'</p><p style="opacity:.7;font-size:13px">★★ '+c.p[0]+' · ★★★ '+c.p[1]+'</p>'+(c.clean&&fouls&&score>=c.p[0]?'<p style="font-size:13px">Capped at ★ because of fouls: this challenge needs a clean run for more.</p>':'')+
+ card('<h2>'+(n?'Challenge complete':'Not quite')+'</h2><div style="font-size:28px">'+st(n)+'</div><p>Score <b>'+score+'</b> · target '+c.g+(fouls?' · fouls '+fouls:'')+'</p><p style="opacity:.7;font-size:13px">🍺🍺 '+c.p[0]+' · 🍺🍺🍺 '+c.p[1]+'</p>'+(c.clean&&fouls&&score>=c.p[0]?'<p style="font-size:13px">Capped at 🍺 because of fouls: this challenge needs a clean run for more.</p>':'')+
  (n&&ci<9?'<button class="big" data-a="next">Next challenge</button>':'')+'<button class="big" data-a="redo">Retry</button><button class="big" data-a="menu">All challenges</button>')}
 const mpName=p=>'Player '+(p+1);
 function inPlay(){return balls.length+trough.w+trough.r+(next?1:0)+transit.w+transit.r}
-function start2(limit){mp=true;ci=0;c={t:'2 Player',h:'',b:[],s:0,g:0,p:[0,0],pin:'bw',x:[]};
+function start2(limit){mp=true;gn=false;ci=0;c={t:'2 Player',h:'',b:[],s:0,g:0,p:[0,0],pin:'bw',x:[]};
  balls=[mk('r',0,.215)];pins=[{k:'b',x:0,y:.26,on:true},{k:'w',x:-.178,y:.58,on:true},{k:'w',x:.178,y:.58,on:true}];
  trough={w:7,r:0};player=0;ms=[0,0];inning=0;mt=[0,0];baffled=false;mlimit=limit;mstart=performance.now();
  shots=0;score=0;fouls=0;run=false;finishAt=0;next=null;fly=null;drag=null;transit={w:0,r:0};rolls=[];potFx=[];takeStrike();hide();hud();say(mpName(0)+' to play')}
@@ -147,13 +162,29 @@ function mpSetup(){let h='<h2>2 Player</h2><div style="opacity:.7;font-size:13px
  [2,3,4].forEach(n=>h+='<button data-a="mpgo" data-n="'+n+'">'+n+' turns each<small>baffle after '+n+' turns each</small></button>');
  [3,5].forEach(m=>h+='<button data-a="mpgo" data-t="'+m+'">'+m+' minutes<small>timed game</small></button>');
  card(h+'</div>')}
+function genStart(ch,daily){mp=false;gn=true;dailyMode=daily;startC(ch,-1)}
+function randomGen(){return genChallenge(((Date.now()%2147483647)^Math.floor(Math.random()*1073741824))>>>0,'Random')}
+function randomStart(){genStart(randomGen(),false)}
+function dailyStart(){const key=todayKey,ch=genChallenge(hashStr('bb-'+key),'Daily #'+dayNum);
+ if(save.daily&&save.daily.key===key){gn=true;mp=false;dailyMode=true;startC(ch,-1);score=save.daily.score;shots=save.daily.shots;hud();genFinish();return}
+ genStart(ch,true)}
+function genFinish(){finishAt=0;const n=stars();
+ if(dailyMode){save.daily={key:todayKey,score,stars:n,shots};persist()}
+ card('<h2>'+(n?'Challenge complete':'Not quite')+'</h2><div style="font-size:28px">'+st(n)+'</div><p>Score <b>'+score+'</b> · '+shots+' shots</p><button class="big" data-a="share">Copy result</button>'+(dailyMode?'':'<button class="big" data-a="genagain">New setup</button>')+'<button class="big" data-a="menu">Menu</button>')}
+const HE={'#8a5cd0':'🟣','#f2b134':'🟡','#ee7b30':'🟠','#3b82d9':'🔵','#3fae6a':'🟢','#9aa5b1':'⚪'};
+function shareText(){const n=stars(),row=HOLES.map((h,i)=>(c.x||[]).includes(i)?'⬛':(HE[HC[i]]||'⚪')).join('');
+ return'🎱 Bar Billiards '+(dailyMode?'Daily #'+dayNum:'Random')+'\n'+todayKey+' · '+'🍺'.repeat(n)+'⬜'.repeat(3-n)+' '+score+' pts · '+shots+'/'+c.s+' shots\n'+row}
+function shareCard(t){card('<h2>Share result</h2><pre style="text-align:left;white-space:pre-wrap;font-size:15px">'+t+'</pre><button class="big" data-a="menu">Menu</button>')}
+function shareResult(){const t=shareText();
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(()=>say('Result copied!'),()=>shareCard(t))}else shareCard(t)}
+function dailyMenu(){card('<h2>Daily & Random</h2><div style="opacity:.7;font-size:13px">A fresh seeded challenge every day, or endless random setups</div><button class="big" data-a="daily">Today\'s challenge</button><button class="big" data-a="random">Random setup</button><button class="big" data-a="menu">Menu</button>')}
 function card(h){$('card').innerHTML=h;$('ov').style.display='flex';ov=true}
 function hide(){$('ov').style.display='none';ov=false}
-function menu(){finishAt=0;mp=false;let h='<h2>Bar Billiards</h2><div style="opacity:.7;font-size:13px">Pull back below the table and release · tap ○/● to switch red/white</div><div style="opacity:.7;font-size:13px">★ '+totalStars()+' / 30</div><button class="big" data-a="2p">2 Player</button><div class="grid">';
+function menu(){finishAt=0;mp=false;gn=false;let h='<h2>Bar Billiards</h2><div style="opacity:.7;font-size:13px">Pull back below the table and release · tap ○/● to switch red/white</div><div style="opacity:.7;font-size:13px">🍺 '+totalStars()+' / 30</div><button class="big" data-a="2p">2 Player</button><button class="big" data-a="dailymenu">Daily & Random</button><div class="grid">';
  C.forEach((q,i)=>{const s=save[i],u=unlocked(i);h+='<button data-a="go" data-i="'+i+'"'+(u?'':' style="opacity:.45"')+'>'+(i+1)+'. '+q.t+'<small>'+(u?st(s?s.stars:0)+(s?' · '+s.best:''):'Locked')+'</small></button>'});
  card(h+'</div>')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
- if(a=='go'){const i=+b.dataset.i;if(unlocked(i))start(i);else say('Earn ★ on challenge '+i+' to unlock')}else if(a=='2p')mpSetup();else if(a=='mpgo')start2(b.dataset.n?{type:'turns',n:+b.dataset.n}:{type:'time',ms:+b.dataset.t*60000});else if(a=='redo'){if(mp)start2(mlimit);else start(ci)}else if(a=='next')start(ci+1);else if(a=='menu')menu();else if(a=='theme')theme();else if(a=='snd'){snd=!snd;b.style.opacity=snd?1:.4}else if(a=='ball'){if(next&&next.from=='trough'&&trough.w>0&&trough.r>0){trough[next.t]++;next.t=next.t=='w'?'r':'w';trough[next.t]--;fly=null;hud()}}});
+ if(a=='go'){const i=+b.dataset.i;if(unlocked(i))start(i);else say('Earn 🍺 on challenge '+i+' to unlock')}else if(a=='2p')mpSetup();else if(a=='dailymenu')dailyMenu();else if(a=='daily')dailyStart();else if(a=='random')randomStart();else if(a=='genagain')randomStart();else if(a=='share')shareResult();else if(a=='mpgo')start2(b.dataset.n?{type:'turns',n:+b.dataset.n}:{type:'time',ms:+b.dataset.t*60000});else if(a=='redo'){if(mp)start2(mlimit);else start(ci)}else if(a=='next')start(ci+1);else if(a=='menu')menu();else if(a=='theme')theme();else if(a=='snd'){snd=!snd;b.style.opacity=snd?1:.4}else if(a=='ball'){if(next&&next.from=='trough'&&trough.w>0&&trough.r>0){trough[next.t]++;next.t=next.t=='w'?'r':'w';trough[next.t]--;fly=null;hud()}}});
 // layout and drawing
 let W,Hh,s,cx,by,dpr;
 function size(){dpr=devicePixelRatio||1;W=cv.clientWidth;Hh=cv.clientHeight;cv.width=W*dpr;cv.height=Hh*dpr;
@@ -214,7 +245,7 @@ function release(){if(!drag)return;const dx=drag.sx-drag.x,dy=drag.y-drag.sy,d=M
  if(d<14||run||ov||finishAt||!next)return;const pw=Math.min(1,d/130),v=K.VMAX*pw;fire(dx/d*v,dy/d*v)}
 cv.addEventListener('pointerup',release);cv.addEventListener('pointercancel',()=>drag=null);
 function frame(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;const now=performance.now();
- if(finishAt&&now>=finishAt){finishAt=0;mp?finish2():finish()}
+ if(finishAt&&now>=finishAt){finishAt=0;mp?finish2():gn?genFinish():finish()}
  if(mp&&!baffled&&mlimit.type=='time'&&now-mstart>=mlimit.ms){baffled=true;tone(300,2,.2);say('Baffle dropped – pots now stay out')}
  for(let i=rolls.length-1;i>=0;i--)if(now-rolls[i].t0>=700){transit[rolls[i].t]--;rolls.splice(i,1)}
  potFx=potFx.filter(f=>now-f.t0<350);
