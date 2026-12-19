@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Bar Billiards</title>
+<meta name="claude:search" content="A single-player bar billiards game played in portrait on a phone. Pull back and release to shoot balls from the D at holes, skittles and the red ball, across ten hand-built shot challenges with star ratings. Flat top-down 2D table with light and dark themes; similar to a pub table game or a mobile pool puzzle.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f1efe9;--ink:#23262b;--bed:#e6e4dc;--rail:#f1efe9;--hole:#161616;--ball:#fbfaf6;--red:#d93f44;--pin:#fff;--pinb:#1a1a1a;--card:#fff;--line:rgba(0,0,0,.3);--btn:rgba(0,0,0,.07);
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1f24;--ink:#e8e6e0;--bed:#232830;--rail:#1c1f24;--hole:#0c0d0f;--ball:#f4f2ec;--red:#e5484d;--pin:#f1efe9;--pinb:#0c0d0f;--card:#262a30;--line:rgba(255,255,255,.32);--btn:rgba(255,255,255,.1)}}
+:root[data-theme="dark"]{--bg:#1c1f24;--ink:#e8e6e0;--bed:#232830;--rail:#1c1f24;--hole:#0c0d0f;--ball:#f4f2ec;--red:#e5484d;--pin:#f1efe9;--pinb:#0c0d0f;--card:#262a30;--line:rgba(255,255,255,.32);--btn:rgba(255,255,255,.1)}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;position:relative;overflow:hidden;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#cv{position:absolute;inset:0;width:100%;height:100%}
+#hud{position:absolute;top:0;left:0;right:0;padding:8px 12px;pointer-events:none}
+#row1,#row2{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#row2{margin-top:4px;font-size:13px;opacity:.75}
+.num{font-variant-numeric:tabular-nums;font-weight:600}
+#btns{display:flex;gap:6px;pointer-events:auto}
+button{font:inherit;color:inherit;background:var(--btn);border:0;border-radius:10px;padding:7px 11px;cursor:pointer}
+#msg{position:absolute;left:0;right:0;top:78px;text-align:center;font-weight:600;pointer-events:none;transition:opacity .4s}
+#ov{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.4)}
+.card{background:var(--card);border-radius:16px;padding:18px;width:min(88%,340px);text-align:center;max-height:90%;overflow:auto}
+.card h2{margin:0 0 6px;font-size:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.grid button{padding:10px 6px;text-align:left;font-size:13px}
+.grid small{display:block;opacity:.7}
+.big{margin-top:8px;width:100%;padding:11px}
+</style></head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud"><div id="row1"><div><div id="title" class="num"></div></div>
+<div id="btns"><button data-a="menu" aria-label="Challenges">☰</button><button data-a="redo" aria-label="Restart">↻</button><button data-a="theme" aria-label="Theme">◐</button><button data-a="snd" aria-label="Sound">♪</button></div></div>
+<div id="row2"><span id="teach"></span><span class="num"><span id="shot"></span> · <span id="score"></span></span></div></div>
+<div id="msg"></div>
+<div id="ov"><div class="card" id="card"></div></div>
+<script>
+const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d');
+const K={R:.02625,HR:.034,PR:.008,HW:.39,L:1.4,E:.72,EB:.95,A:.45,VMAX:3,GATE:1.0,TOP:.15,DT:1/240};
+const HOLES=[[0,.3,200],[-.2,.44,50],[.2,.44,50],[0,.58,100],[-.31,1.31,30],[-.155,1.31,20],[0,1.31,10],[.155,1.31,20],[.31,1.31,30]];
+const HC=['#8a5cd0','#f2b134','#f2b134','#ee7b30','#3b82d9','#3fae6a','#9aa5b1','#3fae6a','#3b82d9'],HT=['#fff','#1c1f24','#1c1f24','#1c1f24','#fff','#1c1f24','#1c1f24','#1c1f24','#fff'];
+let tex=null,texK='';function texture(){if(texK!==col.ink){const t=document.createElement('canvas');t.width=t.height=4;const q=t.getContext('2d');q.fillStyle=col.ink;q.globalAlpha=.1;q.fillRect(1,1,1,1);tex=g.createPattern(t,'repeat');texK=col.ink}return tex}
+// b: balls on bed [type,x,y]; s: shots; g: target; p: [2 star, 3 star]; pin: b=black skittle, w=white skittles
+const C=[
+{t:'Off the mark',h:'Aim and power',b:[['w',0,1.0]],s:3,g:10,p:[20,30],pin:''},
+{t:'Double or nothing',h:'The red scores double',b:[['r',0,.215]],s:2,g:400,p:[500,600],pin:''},
+{t:'Mind the mushroom',h:'The black skittle guards the 200',b:[],s:2,g:200,p:[300,400],pin:'b'},
+{t:'Between the posts',h:'Thread the skittles; 200 closed',b:[],s:3,g:200,p:[250,300],pin:'w',x:[0]},
+{t:'The far five',h:'Only the far row is open',b:[['w',-.1,.12],['w',.1,.12]],s:3,g:60,p:[90,120],pin:'',x:[0,1,2,3]},
+{t:'Doubling up',h:'Red into a 50; 200 and 100 closed',b:[['r',0,.215]],s:3,g:100,p:[150,200],pin:'',x:[0,3]},
+{t:'Guard duty',h:'Never touch the skittles (2★ needs 0 fouls)',b:[],s:2,g:200,p:[300,400],pin:'bw',clean:1},
+{t:'Empty bed',h:'Re-spots when cleared; 200 closed',b:[],s:4,g:250,p:[300,400],pin:'b',x:[0]},
+{t:'Tight purse',h:'Take the 50s; 200 and 100 closed',b:[['r',0,.215]],s:4,g:100,p:[150,200],pin:'bw',x:[0,3]},
+{t:'The long game',h:'Cushion angles; 200 closed',b:[['w',-.1,.14],['w',.1,.14],['w',0,.17]],s:5,g:300,p:[400,500],pin:'bw',x:[0]}];
+let save={},mode='auto',snd=true,col={},ac=null;
+try{save=JSON.parse(localStorage.getItem('bb')||'{}')}catch(e){}
+function persist(){try{localStorage.setItem('bb',JSON.stringify(save))}catch(e){}}
+function colors(){const cs=getComputedStyle(document.documentElement);for(const k of['ink','bed','rail','hole','ball','red','pin','pinb','line'])col[k]=cs.getPropertyValue('--'+k).trim()}
+function theme(){mode=mode=='auto'?'dark':mode=='dark'?'light':'auto';const r=document.documentElement;mode=='auto'?r.removeAttribute('data-theme'):r.setAttribute('data-theme',mode);colors()}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',colors);
+// sound and haptics
+function tone(f,v,d){if(!snd||!ac)return;try{const o=ac.createOscillator(),a=ac.createGain();o.frequency.value=f;o.type='triangle';a.gain.value=Math.min(.25,.05+v*.08);a.gain.exponentialRampToValueAtTime(.001,ac.currentTime+(d||.07));o.connect(a);a.connect(ac.destination);o.start();o.stop(ac.currentTime+(d||.07))}catch(e){}}
+function buzz(n){try{snd&&navigator.vibrate&&navigator.vibrate(n)}catch(e){}}
+// state
+let ci=0,c,balls,pins,shots,score,fouls,run=false,ov=true,cue,contact,potted,toppled,drag=null,acc=0,last=0,msgT=0;
+const mk=(t,x,y)=>({t,x,y,vx:0,vy:0});
+function start(i){ci=i;c=C[i];balls=c.b.map(a=>mk(...a));pins=[];
+ if(c.pin.includes('b'))pins.push({k:'b',x:0,y:.26,on:true});
+ if(c.pin.includes('w'))pins.push({k:'w',x:-.178,y:.58,on:true},{k:'w',x:.178,y:.58,on:true});
+ shots=0;score=0;fouls=0;run=false;respot();hide();hud();say('')}
+function respot(){if(!balls.length){balls.push(mk('r',0,.215));say('Re-spotted')}}
+function say(t){const m=$('msg');m.textContent=t;m.style.opacity=1;clearTimeout(msgT);msgT=setTimeout(()=>m.style.opacity=0,2600)}
+function hud(){$('title').textContent=(ci+1)+'. '+c.t;$('teach').textContent=c.h;$('shot').textContent='Shot '+Math.min(shots+1,c.s)+'/'+c.s;$('score').textContent=score+' / '+c.g}
+function fire(vx,vy){cue=mk('w',0,.04);balls.push(cue);cue.vx=vx;cue.vy=vy;contact=false;potted=[];toppled=[];run=true;acc=0}
+// physics
+function cush(b){if(b===cue)contact=true;const s=Math.hypot(b.vx,b.vy);if(s>.05){tone(200,s,.05)}}
+function step(){const R=K.R,dt=K.DT,hw=K.HW;
+ for(const b of balls){b.x+=b.vx*dt;b.y+=b.vy*dt;const sp=Math.hypot(b.vx,b.vy);
+  if(sp>0){const n=sp-K.A*dt;if(n<.02){b.vx=b.vy=0}else{b.vx*=n/sp;b.vy*=n/sp}}
+  if(b.x<-hw+R){b.x=-hw+R;b.vx=Math.abs(b.vx)*K.E;cush(b)}else if(b.x>hw-R){b.x=hw-R;b.vx=-Math.abs(b.vx)*K.E;cush(b)}
+  if(b.y<R){b.y=R;b.vy=Math.abs(b.vy)*K.E;cush(b)}else if(b.y>K.L-R){b.y=K.L-R;b.vy=-Math.abs(b.vy)*K.E;cush(b)}
+  for(const p of pins){if(!p.on)continue;const dx=b.x-p.x,dy=b.y-p.y,d=Math.hypot(dx,dy),m=R+K.PR;
+   if(d<m&&d>0){const s=Math.hypot(b.vx,b.vy);
+    if(s>K.TOP){p.on=false;toppled.push(p.k);tone(900,2,.15);buzz([20,40,20])}
+    else{const nx=dx/d,ny=dy/d,vn=b.vx*nx+b.vy*ny;b.x=p.x+nx*m;b.y=p.y+ny*m;if(vn<0){b.vx-=(1+K.E)*vn*nx;b.vy-=(1+K.E)*vn*ny}}}}}
+ for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){const a=balls[i],b=balls[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+  if(d<2*R&&d>0){const nx=dx/d,ny=dy/d,o=(2*R-d)/2;a.x-=nx*o;a.y-=ny*o;b.x+=nx*o;b.y+=ny*o;
+   const vn=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
+   if(vn>0){const j2=(1+K.EB)/2*vn;a.vx-=j2*nx;a.vy-=j2*ny;b.vx+=j2*nx;b.vy+=j2*ny;if(a===cue||b===cue)contact=true;tone(520,vn,.05);if(vn>.3)buzz(8)}}}
+ for(let i=balls.length-1;i>=0;i--){const b=balls[i],sp=Math.hypot(b.vx,b.vy);
+  for(const[hi,h]of HOLES.entries())if(!(c.x||[]).includes(hi)&&sp<K.GATE&&Math.hypot(b.x-h[0],b.y-h[1])<K.HR-.5*R){potted.push(h[2]*(b.t=='r'?2:1));balls.splice(i,1);tone(140,2,.2);buzz(15);break}}
+ if(!balls.some(b=>b.vx||b.vy))settle()}
+function settle(){run=false;let pen=0,t=[];
+ if(toppled.length){pen+=toppled[0]=='b'?50:10;t.push(toppled[0]=='b'?'Black skittle':'White skittle')}
+ if(!contact){pen+=10;t.push('Air shot')}
+ const gain=potted.reduce((a,b)=>a+b,0);
+ if(pen){fouls++;score-=pen;say(t.join(' + ')+' −'+pen+(gain?' (pot void)':''))}
+ else{score+=gain;if(gain)say('+'+gain)}
+ shots++;respot();hud();if(shots>=c.s)setTimeout(finish,700)}
+function stars(){let n=score>=c.g?1:0;if(n&&score>=c.p[0])n=2;if(n==2&&score>=c.p[1])n=3;if(c.clean&&fouls)n=Math.min(n,1);return n}
+const st=n=>'★'.repeat(n)+'☆'.repeat(3-n);
+function finish(){const n=stars(),o=save[ci]||{best:-1e9,stars:0};
+ save[ci]={best:Math.max(o.best,score),stars:Math.max(o.stars,n)};persist();
+ card('<h2>'+(n?'Challenge complete':'Not quite')+'</h2><div style="font-size:28px">'+st(n)+'</div><p>Score <b>'+score+'</b> · target '+c.g+(fouls?' · fouls '+fouls:'')+'</p><p style="opacity:.7;font-size:13px">★★ '+c.p[0]+' · ★★★ '+c.p[1]+'</p>'+(c.clean&&fouls&&score>=c.p[0]?'<p style="font-size:13px">Capped at ★ because of fouls: this challenge needs a clean run for more.</p>':'')+
+ (n&&ci<9?'<button class="big" data-a="next">Next challenge</button>':'')+'<button class="big" data-a="redo">Retry</button><button class="big" data-a="menu">All challenges</button>')}
+function card(h){$('card').innerHTML=h;$('ov').style.display='flex';ov=true}
+function hide(){$('ov').style.display='none';ov=false}
+function menu(){let h='<h2>Bar Billiards</h2><div style="opacity:.7;font-size:13px">Pull back below the table and release</div><div class="grid">';
+ C.forEach((q,i)=>{const s=save[i];h+='<button data-a="go" data-i="'+i+'">'+(i+1)+'. '+q.t+'<small>'+st(s?s.stars:0)+(s?' · '+s.best:'')+'</small></button>'});
+ card(h+'</div>')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+ if(a=='go')start(+b.dataset.i);else if(a=='redo')start(ci);else if(a=='next')start(ci+1);else if(a=='menu')menu();else if(a=='theme')theme();else if(a=='snd'){snd=!snd;b.style.opacity=snd?1:.4}});
+// layout and drawing
+let W,Hh,s,cx,by,dpr;
+function size(){dpr=devicePixelRatio||1;W=cv.clientWidth;Hh=cv.clientHeight;cv.width=W*dpr;cv.height=Hh*dpr;
+ s=Math.min((W-12)/.88,(Hh-64-96)/1.5);cx=W/2;by=64+.05*s+K.L*s}
+addEventListener('resize',size);
+const X=x=>cx+x*s,Y=y=>by-y*s;
+function circ(x,y,r,f){g.beginPath();g.arc(X(x),Y(y),r*s,0,7);g.fillStyle=f;g.fill()}
+function draw(){g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,Hh);
+ const r=.05*s,hw=K.HW*s,L=K.L*s;
+ g.fillStyle=col.rail;g.beginPath();g.roundRect(cx-hw-r,by-L-r,2*hw+2*r,L+2*r,10);g.fill();
+ g.fillStyle=col.bed;g.fillRect(cx-hw,by-L,2*hw,L);
+ g.fillStyle=texture();g.fillRect(cx-hw,by-L,2*hw,L);g.strokeStyle=col.line;g.lineWidth=1.5;g.strokeRect(cx-hw,by-L,2*hw,L);
+ g.strokeStyle=col.line;g.lineWidth=1;g.beginPath();g.arc(X(0),Y(.04),.045*s,Math.PI,2*Math.PI);g.moveTo(X(-.045),Y(.04));g.lineTo(X(.045),Y(.04));g.stroke();
+ circ(0,.04,.003,col.line);circ(0,.215,.003,col.line);
+ g.textAlign='center';g.textBaseline='middle';g.font='700 '+Math.max(9,.024*s)+'px system-ui';
+ for(const[hi,h]of HOLES.entries()){const px=X(h[0]),py=Y(h[1]),hr=K.HR*s;
+  if((c.x||[]).includes(hi)){g.beginPath();g.arc(px,py,hr,0,7);g.setLineDash([3,3]);g.strokeStyle=col.line;g.lineWidth=1.5;g.stroke();g.setLineDash([]);continue}
+  circ(h[0],h[1],K.HR+.007,HC[hi]+'33');circ(h[0],h[1],K.HR,HC[hi]);
+  g.beginPath();g.arc(px,py,hr*.72,0,7);g.strokeStyle='rgba(0,0,0,.28)';g.lineWidth=1.5;g.stroke();
+  g.fillStyle=HT[hi];g.fillText(h[2],px,py)}
+ for(const p of pins)if(p.on){circ(p.x,p.y,.012,p.k=='b'?col.pinb:col.pin);g.strokeStyle=col.ink;g.lineWidth=1;g.stroke()}
+ for(const b of balls){const px=X(b.x),py=Y(b.y),rr=K.R*s;
+  g.beginPath();g.arc(px,py,rr,0,7);g.fillStyle=b.t=='r'?col.red:col.ball;g.fill();g.lineWidth=2.5;g.strokeStyle=b.t=='r'?col.ball:col.ink;g.stroke();
+  g.beginPath();g.arc(px-rr*.3,py-rr*.3,rr*.2,0,7);g.fillStyle='rgba(255,255,255,.75)';g.fill()}
+ if(!run&&!ov&&shots<c.s){const px=X(0),py=Y(.04),rr=K.R*s;g.beginPath();g.arc(px,py,rr,0,7);g.fillStyle=col.ball;g.fill();g.lineWidth=2.5;g.strokeStyle=col.ink;g.stroke();g.beginPath();g.arc(px,py,rr+4,0,7);g.strokeStyle=col.line;g.lineWidth=1.5;g.stroke()}
+ if(drag&&!run){const dx=drag.sx-drag.x,dy=drag.y-drag.sy,d=Math.hypot(dx,dy),pw=Math.min(1,d/130);
+  g.beginPath();g.moveTo(drag.sx,drag.sy);g.lineTo(drag.x,drag.y);g.strokeStyle=col.ink;g.globalAlpha=.35;g.lineWidth=2;g.stroke();g.globalAlpha=1;
+  g.beginPath();g.arc(drag.x,drag.y,9,0,7);g.fillStyle=col.ink;g.globalAlpha=.4;g.fill();g.globalAlpha=1;
+  if(d>=14){const ux=dx/d,uy=dy/d,len=pw*1.0,x0=X(0),y0=Y(.04),x1=X(ux*len),y1=Y(.04+uy*len);
+   const gr=g.createLinearGradient(x0,y0,x1,y1);gr.addColorStop(0,col.ink);gr.addColorStop(1,'transparent');
+   g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.strokeStyle=gr;g.lineWidth=2;g.stroke();
+   g.fillStyle=col.ink;g.fillRect(cx-hw,Hh-14-pw*40,4,pw*40)}}}
+// input: drag must start in the zone below the baulk cushion
+cv.addEventListener('pointerdown',e=>{if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(x){}}
+ if(run||ov)return;if(e.offsetY>by&&e.offsetY<Hh-12){drag={sx:e.offsetX,sy:e.offsetY,x:e.offsetX,y:e.offsetY};cv.setPointerCapture(e.pointerId)}});
+cv.addEventListener('pointermove',e=>{if(drag){drag.x=e.offsetX;drag.y=e.offsetY}});
+function release(){if(!drag)return;const dx=drag.sx-drag.x,dy=drag.y-drag.sy,d=Math.hypot(dx,dy);drag=null;
+ if(d<14||run||ov)return;const pw=Math.min(1,d/130),v=K.VMAX*pw;fire(dx/d*v,dy/d*v)}
+cv.addEventListener('pointerup',release);cv.addEventListener('pointercancel',()=>drag=null);
+function frame(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;
+ if(run){acc+=dt;while(acc>=K.DT&&run){step();acc-=K.DT}}
+ draw();requestAnimationFrame(frame)}
+size();colors();start(0);menu();requestAnimationFrame(frame);
+</script></body></html>
