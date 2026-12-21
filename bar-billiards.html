@@ -38,7 +38,7 @@ button{font:inherit;color:inherit;background:var(--btn);border:0;border-radius:1
 <div id="ov"><div class="card" id="card"></div></div>
 <script>
 const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d');
-const K={R:.02625,HR:.034,PR:.008,HW:.39,L:1.4,E:.72,EB:.95,A:.45,VMAX:3,GATE:1.0,TOP:.3,DT:1/240,BL:.12};
+const K={R:.02625,HR:.034,PR:.008,HW:.39,L:1.4,E:.72,EB:.95,A:.42,VMAX:3,GATE:1.02,TOP:.33,DT:1/240,BL:.12};
 const HOLES=[[0,.3,200],[-.2,.44,50],[.2,.44,50],[0,.58,100],[-.31,1.31,30],[-.155,1.31,20],[0,1.31,10],[.155,1.31,20],[.31,1.31,30]];
 const HC=['#8a5cd0','#f2b134','#f2b134','#ee7b30','#3b82d9','#3fae6a','#9aa5b1','#3fae6a','#3b82d9'],HT=['#fff','#1c1f24','#1c1f24','#1c1f24','#fff','#1c1f24','#1c1f24','#1c1f24','#fff'];
 let tex=null,texK='';function texture(){if(texK!==col.ink){const t=document.createElement('canvas');t.width=t.height=4;const q=t.getContext('2d');q.fillStyle=col.ink;q.globalAlpha=.1;q.fillRect(1,1,1,1);tex=g.createPattern(t,'repeat');texK=col.ink}return tex}
@@ -124,7 +124,7 @@ function step(){const R=K.R,dt=K.DT,hw=K.HW;
    const vn=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
    if(vn>0){const j2=(1+K.EB)/2*vn;a.vx-=j2*nx;a.vy-=j2*ny;b.vx+=j2*nx;b.vy+=j2*ny;if(a===cue||b===cue)contact=true;tone(520,vn,.05);if(vn>.3)buzz(8)}}}
  for(let i=balls.length-1;i>=0;i--){const b=balls[i],sp=Math.hypot(b.vx,b.vy);
-  for(const[hi,h]of HOLES.entries())if(!(c.x||[]).includes(hi)&&sp<K.GATE&&Math.hypot(b.x-h[0],b.y-h[1])<K.HR-.5*R){potted.push(h[2]*(b.t=='r'?2:1));if(!(mp&&baffled)){trough[b.t]++;transit[b.t]++;rolls.push({t:b.t,x:h[0],y:h[1],t0:performance.now()})}potFx.push({x:h[0],y:h[1],t0:performance.now()});balls.splice(i,1);tone(140+(potted.length-1)*70,2,.2);buzz(15);break}}
+  for(const[hi,h]of HOLES.entries())if(!(c.x||[]).includes(hi)&&sp<K.GATE&&Math.hypot(b.x-h[0],b.y-h[1])<K.HR-.4*R){potted.push(h[2]*(b.t=='r'?2:1));if(!(mp&&baffled)){trough[b.t]++;transit[b.t]++;rolls.push({t:b.t,x:h[0],y:h[1],t0:performance.now()})}potFx.push({x:h[0],y:h[1],t0:performance.now()});balls.splice(i,1);tone(140+(potted.length-1)*70,2,.2);buzz(15);break}}
  if(!balls.some(b=>b.vx||b.vy))settle()}
 function settle(){if(mp){settle2();return}run=false;let pen=0,t=[],foul=false,reset=false,msg='';
  if(toppled.length){if(toppled[0]=='b')reset=true;else{pen+=10;t.push('White skittle')}}
