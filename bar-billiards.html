@@ -62,13 +62,18 @@ function genChallenge(seed,label){const r=rng(seed),ri=n=>Math.floor(r()*n);
  const spots=[[-.2,.12],[.2,.12],[0,.17],[-.1,.42],[.1,.42],[0,.75],[-.25,.9],[.25,.9],[0,1.05],[-.15,1.15],[.15,1.15]];
  for(let i=spots.length-1;i>0;i--){const j=ri(i+1);[spots[i],spots[j]]=[spots[j],spots[i]]}
  const nb=ri(4),b=[];
- for(let i=0;i<nb;i++)b.push([r()<.25?'r':'w',spots[i][0],spots[i][1]]);
+ for(let i=0;i<nb;i++){const t=r()<.25&&!b.some(q=>q[0]=='r')?'r':'w';b.push([t,spots[i][0],spots[i][1]])}
  const pin=['','b','w','bw'][ri(4)],s=2+ri(4),nc=ri(5),idx=[0,1,2,3,4,5,6,7,8];
  for(let i=idx.length-1;i>0;i--){const j=ri(i+1);[idx[i],idx[j]]=[idx[j],idx[i]]}
- const x=idx.slice(0,nc);
+ const x=idx.slice(0,nc),pinSpots=[[0,.19],[0,.48],[0,.68],[-.1,.34],[.1,.34],[-.2,.54],[.2,.54],[-.1,.78],[.1,.78],[0,1.1],[-.25,.95],[.25,.95],[-.15,1.2],[.15,1.2],[-.3,.75],[.3,.75]],pins=[],occupied=b.length?b:[['r',0,.215]];
+ for(let i=pinSpots.length-1;i>0;i--){const j=ri(i+1);[pinSpots[i],pinSpots[j]]=[pinSpots[j],pinSpots[i]]}
+ const canPlace=(x,y)=>Math.abs(x)<K.HW-K.R-K.PR&&y>K.BL+K.R+K.PR&&y<K.L-K.R-K.PR&&HOLES.every(h=>Math.hypot(x-h[0],y-h[1])>K.HR+K.R+K.PR+.01)&&occupied.every(q=>Math.hypot(x-q[1],y-q[2])>K.R+K.PR+.01)&&pins.every(p=>Math.hypot(x-p.x,y-p.y)>2*K.R+2*K.PR+.01);
+ const place=k=>{const q=pinSpots.find(p=>canPlace(p[0],p[1]));if(!q)return false;pins.push({k,x:q[0],y:q[1]});pinSpots.splice(pinSpots.indexOf(q),1);return true};
+ if(pin.includes('b'))place('b');
+ if(pin.includes('w')){place('w');place('w')}
  const open=HOLES.reduce((a,h,i)=>a+(x.includes(i)?0:h[2]),0);
  const g=Math.max(10,Math.round(open*.12/10)*10),p0=Math.max(g+10,Math.round(open*.25/10)*10),p1=Math.max(p0+10,Math.round(open*.4/10)*10);
- return{t:label,h:'Seeded setup',b,s,g,p:[p0,p1],pin,x}}
+ return{t:label,h:'Seeded setup',b,s,g,p:[p0,p1],pin,pins,x}}
 let save={},mode='auto',snd=true,col={},ac=null;
 try{save=JSON.parse(localStorage.getItem('bb')||'{}')}catch(e){}
 function persist(){try{localStorage.setItem('bb',JSON.stringify(save))}catch(e){}}
@@ -85,14 +90,15 @@ let ci=0,c,balls,pins,shots,score,fouls,run=false,ov=true,cue,contact,potted,top
 const mk=(t,x,y)=>({t,x,y,vx:0,vy:0,crossed:false});
 function start(i){mp=false;gn=false;startC(C[i],i)}
 function startC(ch,idx){ci=idx;c=ch;balls=c.b.map(a=>mk(...a));pins=[];
- if(c.pin.includes('b'))pins.push({k:'b',x:0,y:.26,on:true});
- if(c.pin.includes('w'))pins.push({k:'w',x:-.178,y:.58,on:true},{k:'w',x:.178,y:.58,on:true});
+ if(c.pins)pins=c.pins.map(p=>({k:p.k,x:p.x,y:p.y,on:true}));
+ else{if(c.pin.includes('b'))pins.push({k:'b',x:0,y:.26,on:true});
+  if(c.pin.includes('w'))pins.push({k:'w',x:-.178,y:.58,on:true},{k:'w',x:.178,y:.58,on:true})}
  trough={w:7,r:1};balls.forEach(b=>trough[b.t]--);
- if(!balls.length&&trough.r){trough.r--;balls.push(mk('r',0,.215))}
+ if(!balls.length&&trough.r>0){trough.r--;balls.push(mk('r',0,.215))}
  shots=0;score=0;fouls=0;run=false;finishAt=0;next=null;fly=null;drag=null;transit={w:0,r:0};rolls=[];potFx=[];takeStrike();hide();hud();say('')}
 // prepare the next strike ball: from the trough, or retrieved from the table when the trough is empty
 function takeStrike(){if(next||run)return;
- if(trough.w+trough.r>0){const t=trough.w?'w':'r';trough[t]--;next={t,from:'trough'};fly={t,x0:0,y0:-.12,t0:performance.now()}}
+ if(trough.w>0||trough.r>0){const t=trough.w>0?'w':'r';trough[t]--;next={t,from:'trough'};fly={t,x0:0,y0:-.12,t0:performance.now()}}
  else{let bi=-1,bd=1e9;balls.forEach((b,i)=>{const d=Math.abs(b.y-K.BL);if(d<bd){bd=d;bi=i}});
   if(bi<0){finishAt=performance.now()+700;return}
   const b=balls.splice(bi,1)[0];next={t:b.t,from:'table'};fly={t:b.t,x0:b.x,y0:b.y,t0:performance.now()}}
